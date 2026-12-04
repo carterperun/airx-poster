@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirX · Rush-Hour PM2.5 and NYC Respiratory ER Visits</title>
+<style>
+  /* Colors taken from the poster: Cornell red bars, white page, light-gray panels, gray for "not significant". */
+  :root {
+    --red: #b31b1b;
+    --red-dark: #8f1515;
+    --red-soft: #f8e8e8;
+    --page: #f1f1f1;
+    --card: #ffffff;
+    --panel: #f7f7f7;
+    --ink: #1c1c1c;
+    --muted: #555;
+    --faint: #8a8a8a;
+    --gray: #8c8c8c;
+    --gray-soft: #ececec;
+    --line: #dedede;
+    --font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+    --nav-h: 56px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; min-width: 1100px; background: var(--page); color: var(--ink); font: 16px/1.5 var(--font); }
+  a { color: var(--red); }
+  button { font: inherit; cursor: pointer; }
+  b, strong { font-weight: 700; }
+  .hot { color: var(--red); font-weight: 700; }
+
+  /* Banner: same layout as the poster's title bar */
+  .banner { background: var(--red); color: #fff; }
+  .banner-inner { max-width: 1360px; margin: 0 auto; padding: 22px 40px 20px; display: flex; align-items: center; gap: 24px; }
+  .banner h1 { margin: 0; font-size: 38px; line-height: 1.15; font-weight: 700; letter-spacing: -.3px; }
+  .banner .names { margin-top: 6px; font-weight: 700; font-size: 17px; opacity: .95; }
+  .banner .tag { margin-left: auto; text-align: right; font-weight: 700; font-size: 18px; line-height: 1.35; white-space: nowrap; }
+
+  /* Sticky section nav */
+  .nav { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.04); }
+  .nav-inner { max-width: 1360px; height: var(--nav-h); margin: 0 auto; padding: 0 40px; display: flex; align-items: center; gap: 4px; }
+  .nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; padding: 8px 12px; border-radius: 6px; text-transform: uppercase; letter-spacing: .4px; }
+  .nav a:hover { color: var(--red); }
+  .nav a.active { color: var(--red); box-shadow: inset 0 -3px 0 var(--red); border-radius: 0; }
+  .play-all {
+    margin-left: auto; border: 0; background: var(--red); color: #fff; font-weight: 700; padding: 9px 18px; border-radius: 6px;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .play-all:hover { background: var(--red-dark); }
+
+  main { max-width: 1360px; margin: 0 auto; padding: 26px 40px 150px; }
+
+  /* Narration chips */
+  .narration { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .narration .lead { color: var(--faint); font-size: 13px; text-transform: uppercase; letter-spacing: .8px; font-weight: 700; margin-right: 4px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 14px 6px 6px;
+    display: inline-flex; align-items: center; gap: 8px; font-size: 14px;
+  }
+  .chip .n { width: 24px; height: 24px; border-radius: 50%; background: var(--red-soft); color: var(--red); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+  .chip .p { color: var(--faint); }
+  .chip:hover { border-color: var(--red); }
+  .chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .chip.on .n { background: #fff; }
+  .chip.on .p { color: #f3d0d0; }
+
+  /* Headline numbers */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 20px 0 6px; }
+  .tile { background: var(--card); border-top: 4px solid var(--red); border-radius: 4px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .tile .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .6px; font-weight: 700; }
+  .tile .value { font-size: 40px; font-weight: 700; color: var(--red); line-height: 1.1; margin: 6px 0 4px; }
+  .tile .sub { color: var(--muted); font-size: 14px; }
+
+  /* Section cards: red header bar like the poster's section titles */
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 22px; margin-top: 22px; }
+  .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
+  .span-4 { grid-column: span 4; } .span-12 { grid-column: span 12; }
+  section.card {
+    background: var(--card); border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06);
+    scroll-margin-top: calc(var(--nav-h) + 16px); transition: box-shadow .25s; display: flex; flex-direction: column;
+  }
+  section.card.speaking { box-shadow: 0 0 0 3px var(--red), 0 10px 30px -12px rgba(179,27,27,.45); }
+  .bar { background: var(--red); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; }
+  .bar h2 { margin: 0; font-size: 19px; text-transform: uppercase; letter-spacing: .3px; }
+  .listen {
+    border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 999px; padding: 3px 12px 3px 10px; font-size: 13px;
+    display: inline-flex; gap: 7px; align-items: center; white-space: nowrap;
+  }
+  .listen:hover { background: #fff; color: var(--red); }
+  .body { padding: 16px 22px 18px; flex: 1; }
+  .sub-h { color: var(--red); font-weight: 700; font-size: 18px; margin: 0 0 10px; }
+
+  ul.bul { margin: 0; padding-left: 20px; }
+  ul.bul li { margin: 8px 0; }
+  ul.bul li::marker { color: var(--red); font-size: 1.15em; }
+  .rq { font-size: 21px; line-height: 1.45; margin: 4px 0 0; }
+  .cols-2 { columns: 2; column-gap: 36px; }
+  .cols-2 li { break-inside: avoid; }
+
+  .fig-row { display: grid; grid-template-columns: 7fr 5fr; gap: 26px; align-items: start; }
+  figure { margin: 0; background: var(--panel); padding: 14px 14px 10px; border-radius: 4px; }
+  figure button.zoom { display: block; padding: 0; border: 0; background: #fff; width: 100%; cursor: zoom-in; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  /* Status lists: red = above the standard / significant, gray = below / not significant (same as the figures) */
+  .status { border: 1px solid var(--line); border-radius: 4px; margin-bottom: 14px; }
+  .status-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--line); border-left: 4px solid var(--gray); }
+  .status-row:first-child { border-top: 0; }
+  .status-row.red { border-left-color: var(--red); }
+  .status-row .txt { flex: 1; }
+  .status-row .txt b { display: block; }
+  .status-row .txt span { color: var(--muted); font-size: 14px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: var(--gray-soft); color: #5f5f5f; }
+  .badge.red { background: var(--red); color: #fff; }
+
+  /* Pipeline: same boxes as the poster (first and last filled red) */
+  .pipeline { display: flex; align-items: stretch; gap: 0; margin: 6px 0 18px; }
+  .step {
+    flex: 1; border: 2px solid var(--red); border-radius: 8px; padding: 10px 8px; text-align: center; font-size: 14px;
+    display: flex; flex-direction: column; justify-content: center; background: #fff; min-height: 70px;
+  }
+  .step b { display: block; }
+  .step.fill { background: var(--red); color: #fff; }
+  .arrow { width: 28px; display: grid; place-items: center; color: var(--ink); font-size: 18px; }
+
+  details.transcript { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  details.transcript summary { color: var(--faint); font-size: 13px; cursor: pointer; text-transform: uppercase; letter-spacing: .6px; font-weight: 700; }
+  details.transcript p { color: var(--muted); font-size: 15px; margin: 8px 0 0; }
+  details.transcript p span.on { color: var(--ink); background: var(--red-soft); border-radius: 3px; }
+
+  .links { display: flex; gap: 20px; align-items: center; }
+  .links img.qr { width: 120px; height: 120px; image-rendering: pixelated; }
+  .poster-btn { border: 0; padding: 0; background: none; cursor: zoom-in; display: block; margin-top: 16px; width: 100%; }
+  .poster-btn img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 4px; }
+
+  /* Now-playing bar */
+  .player { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff; border-top: 4px solid var(--red); box-shadow: 0 -6px 24px rgba(0,0,0,.08); display: none; }
+  .player.on { display: block; }
+  .player-inner { max-width: 1360px; margin: 0 auto; padding: 12px 40px 14px; display: grid; grid-template-columns: 210px 1fr auto; gap: 24px; align-items: center; }
+  .player .who b { display: block; color: var(--red); font-size: 17px; }
+  .player .who span { color: var(--faint); font-size: 13px; }
+  .caption { font-size: 20px; line-height: 1.35; min-height: 2.7em; display: flex; align-items: center; }
+  .ctrls { display: flex; gap: 8px; }
+  .ctrls button { border: 1px solid var(--line); background: #fff; border-radius: 6px; width: 40px; height: 36px; color: var(--ink); }
+  .ctrls button:hover { border-color: var(--red); color: var(--red); }
+  .progress { grid-column: 1 / -1; height: 4px; background: var(--gray-soft); border-radius: 2px; overflow: hidden; }
+  .progress div { height: 100%; width: 0; background: var(--red); }
+
+  dialog { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
+  dialog::backdrop { background: rgba(20,20,20,.85); }
+  dialog img { max-width: 94vw; max-height: 90vh; display: block; background: #fff; border-radius: 4px; }
+  dialog .close { position: fixed; top: 16px; right: 20px; border: 0; background: #fff; border-radius: 6px; padding: 7px 14px; font-weight: 700; }
+
+  .note { color: var(--faint); font-size: 13px; margin-top: 26px; }
+</style>
+</head>
+<body>
+
+<div class="banner" id="top">
+  <div class="banner-inner">
+    <div>
+      <h1>Rush-Hour PM2.5 and NYC Respiratory ER Visits</h1>
+      <div class="names">Nkenna Opara, Jake Janish, Owyn Adams, Carter Perun, Roman Nagirniak</div>
+    </div>
+    <div class="tag">AirX · SYSEN 5300<br>December 2026</div>
+  </div>
+</div>
+
+<div class="nav">
+  <div class="nav-inner" id="nav">
+    <a href="#problem">Problem</a>
+    <a href="#data">Data</a>
+    <a href="#methods">Methods</a>
+    <a href="#where">Where pollution peaks</a>
+    <a href="#who">Who is affected</a>
+    <a href="#discussion">Discussion</a>
+    <a href="#links">Links</a>
+    <button class="play-all" id="playAll">▶ Play walkthrough</button>
+  </div>
+</div>
+
+<main>
+  <div class="narration"><span class="lead">Narrated by</span><span id="chips" style="display:contents"></span></div>
+
+  <div class="tiles">
+    <div class="tile"><div class="label">High-PM2.5 days</div><div class="value">91</div><div class="sub">vs 186 normal (&gt; 9 µg/m³)</div></div>
+    <div class="tile"><div class="label">Respiratory ER visits</div><div class="value">+11.6</div><div class="sub">per borough on a high-PM day (95% CI 2.2–20.8)</div></div>
+    <div class="tile"><div class="label">Ages 0–4</div><div class="value">+15%</div><div class="sub">+5.0 visits, 95% CI 2.0–7.9; p = 0.001</div></div>
+    <div class="tile"><div class="label">Excess ER cost</div><div class="value">$1.13M</div><div class="sub">in 60 weekdays (95% CI $222K–$2.19M)</div></div>
+  </div>
+
+  <div class="grid">
+    <section class="card span-5" id="problem" data-part="0">
+      <div class="bar"><h2>Problem</h2><button class="listen" data-part="0">▶ <span class="lbl"></span></button></div>
+      <div class="body">
+        <p class="rq">Is higher weekday rush-hour PM2.5 linked to more same-day asthma and respiratory ER visits in NYC, and does the link differ by age (0–4, 5–17, 18–64, 65+)?</p>
+        <details class="transcript" data-part="0"><summary>Transcript</summary><p></p></details>
+      </div>
+    </section>
+
+    <section class="card span-7" id="data" data-part="1">
+      <div class="bar"><h2>Data</h2><button class="listen" data-part="1">▶ <span class="lbl"></span></button></div>
+      <div class="body">
+        <ul class="bul">
+          <li><b>PM2.5:</b> hourly NYCCAS roadside monitors, 1 per borough for a total of 5 monitors used</li>
+          <li><b>ER visits:</b> daily asthma &amp; respiratory counts by borough and age (NYC EpiQuery)</li>
+          <li><b>Weather:</b> Central Park temp &amp; humidity (Iowa Environmental Mesonet)</li>
+          <li><b>Window:</b> 60 weekdays, Aug 3–Oct 27, 2026</li>
+        </ul>
+        <details class="transcript" data-part="1"><summary>Transcript</summary><p></p></details>
+      </div>
+    </section>
+
+    <section class="card span-12" id="methods" data-part="2">
+      <div class="bar"><h2>Methods</h2><button class="listen" data-part="2">▶ <span class="lbl"></span></button></div>
+      <div class="body">
+        <p class="sub-h">Analysis pipeline</p>
+        <div class="pipeline">
+          <div class="step fill"><b>Hourly PM2.5</b>5 monitors</div><div class="arrow">→</div>
+          <div class="step"><b>Rush-hour</b>daily mean</div><div class="arrow">→</div>
+          <div class="step"><b>I-MR charts</b>+ &gt;9 µg/m³ flag</div><div class="arrow">→</div>
+          <div class="step"><b>Join ER visits</b>+ weather</div><div class="arrow">→</div>
+          <div class="step"><b>Regression +</b>bootstrap CIs</div><div class="arrow">→</div>
+          <div class="step fill"><b>$ impact:</b>Scenario A vs B</div>
+        </div>
+        <ul class="bul cols-2">
+          <li><b>SPC:</b> I-MR charts on daily PM2.5 rush-hour means, with rush hour defined as 6–10 AM and 4–8 PM</li>
+          <li><b>High-PM2.5 day:</b> occurs when the daily PM2.5 mean exceeds 9 µg/m³, data shows 91 high vs 186 normal</li>
+          <li><b>Regression</b> by age: visits ~ high day + borough + temp + humidity</li>
+          <li><b>95% CIs:</b> 1,000 bootstrap resamples within borough</li>
+        </ul>
+        <details class="transcript" data-part="2"><summary>Transcript</summary><p></p></details>
+      </div>
+    </section>
+
+    <section class="card span-12" id="where" data-part="3">
+      <div class="bar"><h2>Results: Where pollution peaks</h2><button class="listen" data-part="3">▶ <span class="lbl"></span></button></div>
+      <div class="body">
+        <div class="fig-row">
+          <figure>
+            <p class="sub-h">Midtown stands out</p>
+            <button class="zoom" data-src="assets/fig1.png" aria-label="Enlarge Fig 1"><img src="assets/fig1.png" alt="Fig 1: bar chart of mean weekday rush-hour PM2.5 per roadside monitor. Midtown-DOT (Manhattan) 11.8, SI Expwy (Staten Island) 7.6, Cross Bronx Expy (Bronx) 7.6, Van Wyck (Queens) 7.0, BQE (Brooklyn) 6.8 µg/m³, with 95% CI error bars and the EPA 9 µg/m³ line."></button>
+            <figcaption>Fig 1. Mean weekday rush-hour PM2.5 per roadside monitor (n = 48–60 days), error bars = 95% bootstrap CI, dashed line = EPA 9 µg/m³.</figcaption>
+          </figure>
+          <div>
+            <div class="status" aria-label="Monitors against the EPA 9 µg/m³ standard">
+              <div class="status-row red"><div class="txt"><b>Midtown-DOT</b><span>Manhattan · 11.8 µg/m³</span></div><span class="badge red">Above EPA 9</span></div>
+              <div class="status-row"><div class="txt"><b>SI Expwy</b><span>Staten Island · 7.6 µg/m³</span></div><span class="badge">Below EPA 9</span></div>
+              <div class="status-row"><div class="txt"><b>Cross Bronx Expy</b><span>Bronx · 7.6 µg/m³</span></div><span class="badge">Below EPA 9</span></div>
+              <div class="status-row"><div class="txt"><b>Van Wyck</b><span>Queens · 7.0 µg/m³</span></div><span class="badge">Below EPA 9</span></div>
+              <div class="status-row"><div class="txt"><b>BQE</b><span>Brooklyn · 6.8 µg/m³</span></div><span class="badge">Below EPA 9</span></div>
+            </div>
+            <ul class="bul">
+              <li><span class="hot">Midtown: 11.8 µg/m³</span> (95% CI 10.65–13.05), above 9 on 68% of days; 4.2–5.0 µg/m³ higher than every other monitor (p &lt; 0.001)</li>
+              <li><b>SPC:</b> 11 points above the upper control limit fell on just 4 dates, pointing to citywide pollution events, not single-site faults</li>
+            </ul>
+          </div>
+        </div>
+        <details class="transcript" data-part="3"><summary>Transcript</summary><p></p></details>
+      </div>
+    </section>
+
+    <section class="card span-12" id="who" data-part="3">
+      <div class="bar"><h2>Results: Who is affected</h2><button class="listen" data-part="3">▶ <span class="lbl"></span></button></div>
+      <div class="body">
+        <div class="fig-row">
+          <figure>
+            <p class="sub-h">Young children are impacted the most</p>
+            <button class="zoom" data-src="assets/fig2.png" aria-label="Enlarge Fig 2"><img src="assets/fig2.png" alt="Fig 2: dot-and-interval chart of percent change in daily ER visits on high-PM2.5 days by age group, respiratory and asthma panels. Respiratory all ages and ages 0–4 have 95% CIs that exclude 0; all others include 0."></button>
+            <figcaption>Fig 2. % change in daily ER visits on high-PM days vs normal days, adjusted for borough, temperature &amp; humidity; lines = 95% bootstrap CI.</figcaption>
+          </figure>
+          <div>
+            <div class="status" aria-label="Change in respiratory ER visits by age group">
+              <div class="status-row red"><div class="txt"><b>Ages 0–4</b><span>+5.0 visits (+15%), 95% CI 2.0–7.9</span></div><span class="badge red">p = 0.001</span></div>
+              <div class="status-row red"><div class="txt"><b>All ages</b><span>+11.6 visits (+5.3%), 95% CI 2.2–20.8</span></div><span class="badge red">p = 0.015</span></div>
+              <div class="status-row"><div class="txt"><b>Ages 5–17, 18–64, 65+</b><span>95% CI includes 0</span></div><span class="badge">Not significant</span></div>
+              <div class="status-row"><div class="txt"><b>Asthma, all ages</b><span>+1.1 (95% CI −1.3 to 3.5)</span></div><span class="badge">p = 0.36</span></div>
+            </div>
+            <ul class="bul">
+              <li><span class="hot">+11.6 respiratory ER visits</span> per borough on a high-PM day (95% CI 2.2–20.8; p = 0.015), +5.3% vs a normal day</li>
+              <li><span class="hot">Ages 0–4: +5.0 visits (+15%)</span>, 95% CI 2.0–7.9; p = 0.001. No other age group was significant.</li>
+              <li><b>Asthma visits:</b> +1.1 (95% CI −1.3 to 3.5; p = 0.36), not significant</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card span-8" id="discussion" data-part="4">
+      <div class="bar"><h2>Discussion</h2><button class="listen" data-part="4">▶ <span class="lbl"></span></button></div>
+      <div class="body">
+        <ul class="bul">
+          <li><b>Cost:</b> 91 high days ≈ $1.13M in excess respiratory ER visits in 60 weekdays (95% CI $222K–$2.19M)</li>
+          <li><b>Fix:</b> cut Midtown PM2.5 15% → <span class="hot">save $125K</span> (95% CI $23K–$278K); ≈ $519K/yr</li>
+          <li><b>Act:</b> rush-hour PM2.5 alerts for families of young kids; control-chart Midtown</li>
+          <li><b>Limits:</b> association, not cause; needs weather controls; monitor outages</li>
+        </ul>
+        <details class="transcript" data-part="4"><summary>Transcript</summary><p></p></details>
+      </div>
+    </section>
+
+    <section class="card span-4" id="links">
+      <div class="bar"><h2>Links</h2></div>
+      <div class="body">
+        <div class="links">
+          <img class="qr" src="assets/qr.png" alt="QR code linking to github.com/rpn26/airx">
+          <div><b>Code, data &amp; outputs:</b><br><a href="https://github.com/rpn26/AirX" target="_blank" rel="noopener">github.com/rpn26/airx</a></div>
+        </div>
+        <button class="poster-btn zoom" data-src="assets/poster.jpg" aria-label="Open the full poster"><img src="assets/poster.jpg" alt="The full AirX poster"></button>
+      </div>
+    </section>
+  </div>
+
+  <p class="note">Narration transcripts were made with Whisper speech-to-text from each team member's recording, with spelling of names and terms corrected.</p>
+</main>
+
+<div class="player" id="player" aria-live="polite">
+  <div class="player-inner">
+    <div class="who"><b id="pWho"></b><span id="pPart"></span></div>
+    <div class="caption" id="pCap"></div>
+    <div class="ctrls">
+      <button id="pPrev" aria-label="Previous speaker">⏮</button>
+      <button id="pToggle" aria-label="Pause or play">❚❚</button>
+      <button id="pNext" aria-label="Next speaker">⏭</button>
+      <button id="pStop" aria-label="Stop">✕</button>
+    </div>
+    <div class="progress"><div id="pBar"></div></div>
+  </div>
+</div>
+
+<dialog id="lightbox"><button class="close" id="lbClose">Close</button><img id="lbImg" alt=""></dialog>
+<audio id="audio" preload="none"></audio>
+
+<script>
+// Narration: one clip per team member. Captions are [start s, end s, text] from Whisper.
+// Optional jumps: [[time s, section id]] scrolls to another card partway through a clip.
+const PARTS = [
+  { name: "Roman Nagirniak", part: "Problem", section: "problem", audio: "assets/audio/AirX_1_Roman.m4a", captions: [
+    [0.6, 5.4, "Hi, I'm Roman Nagirniak, team lead for AirX."],
+    [5.4, 10.7, "This is our Six Sigma Black Belt project for SYSEN 5300 on rush-hour air pollution in New York City."],
+    [10.7, 14.4, "Rush hour puts the most traffic exhaust into New York City's air."],
+    [14.4, 23.6, "We asked: on high-PM2.5 weekdays, do more people go to the ER for asthma or breathing problems, and at which ages?"],
+    [23.6, 29.0, "Our hypothesis is that there would be no difference in same-day ER visits between high and normal days."],
+    [29.0, 35.9, "The alternative would be more visits on high days. We tested it for each age group."] ] },
+  { name: "Owyn Adams", part: "Data", section: "data", audio: "assets/audio/AirX_2_Owyn.m4a", captions: [
+    [1.0, 4.5, "I'm Owyn Adams, and I'll talk to the data."],
+    [4.5, 8.7, "We have three public sources joined by borough and date."],
+    [8.7, 16.0, "We have hourly PM2.5 readings from five roadside monitors, daily ER visits from the Health Department's EpiQuery, and Central Park weather."],
+    [16.0, 20.1, "It wasn't clean: monitors went offline, and the Cross Bronx one was dark for two weeks."],
+    [20.1, 23.9, "So we kept a day only if we had six of eight rush-hour readings."],
+    [23.9, 29.9, "That left 277 of 300 borough-days over 60 weekdays."] ] },
+  { name: "Nkenna Opara", part: "Methods", section: "methods", audio: "assets/audio/AirX_3_Nkenna.m4a", captions: [
+    [0.6, 6.0, "Hi, I'm Nkenna Opara, and I'll walk through our methods."],
+    [6.0, 7.2, "So we have four steps."],
+    [7.2, 11.5, "One: average each monitor's eight rush hours."],
+    [11.5, 17.0, "Two: control charts, limits mean plus or minus three sigma, to flag unusual days."],
+    [17.0, 22.3, "Three: call a day high above nine micrograms per cubic meter, the EPA standard."],
+    [22.3, 24.8, "That gave 91 high days and 186 normal."],
+    [24.8, 32.0, "For our methods box, our model: ER visits equals beta-zero plus beta-one times high day, plus borough, temperature and humidity."],
+    [32.0, 34.5, "Beta-one is the answer: extra visits on a high day."],
+    [34.5, 39.9, "We bootstrapped it a thousand times for 95% confidence intervals."] ] },
+  { name: "Carter Perun", part: "Results", section: "where", audio: "assets/audio/AirX_4_Carter.m4a",
+    jumps: [[26.7, "who"]],  // scroll to the Fig 2 card when he starts on Figure 2
+    captions: [
+    [0.5, 4.1, "Now we'll cover the results."],
+    [4.1, 7.0, "Figure 1 shows us where pollution is the worst."],
+    [7.0, 15.0, "Midtown averages 11.8 micrograms per cubic meter, which is above the EPA standard on 68% of days."],
+    [15.0, 20.0, "Our control charts flag 11 points above the upper limit."],
+    [20.0, 26.7, "All these 11 fell on just four dates, so the spikes hit the entire city on the same days."],
+    [26.7, 29.5, "Figure 2 shows who it's affecting."],
+    [29.5, 34.9, "On high-PM days, respiratory ER visits go up by 11.6 per borough per day,"],
+    [34.9, 43.9, "with a 95% confidence interval of 2.2 to 20.8 and a p-value of 0.015."],
+    [43.9, 46.0, "That's a 5% rise."],
+    [46.0, 54.8, "We see that kids aged 0 to 4 see the biggest jump, with 5 more visits, or 15%,"],
+    [54.8, 60.0, "with a 95% CI of 2 to 7.9 and a p-value of 0.001."],
+    [60.0, 67.8, "For asthma alone, visits went up by 1.1, but because our CI includes zero, that result isn't significant."] ] },
+  { name: "Jake Janish", part: "Discussion", section: "discussion", audio: "assets/audio/AirX_5_Jake.m4a", captions: [
+    [0.4, 2.6, "I'm Jake Janish, with what our results mean."],
+    [2.6, 7.6, "Our cost formula's high days times extra visits times $1,079 per visit."],
+    [7.6, 12.0, "That's $1.13 million in costs over 60 weekdays."],
+    [12.0, 16.2, "By cutting Midtown pollution 15%, we could save an estimated $125,000."],
+    [16.2, 21.0, "Over a full year, that's roughly half a million dollars, if the pattern holds."],
+    [21.0, 27.8, "The caveat here being that this is showing association and not cause, and it also depends on the control for the weather that one uses."],
+    [27.8, 34.1, "We plan to continuously monitor Midtown and send out rush-hour PM2.5 alerts to families with young kids."],
+    [34.1, 38.0, "Below, also, is our code and data, linked in the QR code."],
+    [38.0, 40.4, "Thank you for watching."] ] },
+];
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const audio = $("#audio");
+const player = $("#player");
+let current = -1;      // index into PARTS
+let tour = false;      // true while the full walkthrough plays
+let lastJump = null;   // last mid-clip scroll target, so each jump fires once
+
+// Narration chips: click one to hear that speaker
+$("#chips").innerHTML = PARTS.map((p, i) =>
+  `<button class="chip" data-part="${i}"><span class="n">${i + 1}</span>${p.name}<span class="p">${p.part}</span></button>`).join("");
+$$(".chip").forEach(c => c.addEventListener("click", () => { tour = false; play(+c.dataset.part); }));
+
+$$(".listen").forEach(btn => {
+  const p = PARTS[+btn.dataset.part];
+  $(".lbl", btn).textContent = p.name;
+  btn.title = `Listen to ${p.name}`;
+  btn.addEventListener("click", () => { tour = false; play(+btn.dataset.part); });
+});
+
+// Transcripts: one span per caption so the current line can highlight
+$$("details.transcript").forEach(d => {
+  const p = PARTS[+d.dataset.part];
+  $("p", d).innerHTML = p.captions.map((c, k) => `<span data-k="${k}">${c[2]}</span>`).join(" ");
+});
+
+function play(i) {
+  const p = PARTS[i];
+  if (!p) return stop();
+  current = i;
+  lastJump = null;
+  audio.src = p.audio;
+  audio.play().catch(() => {});  // a quick skip interrupts the previous play(); that's fine
+  player.classList.add("on");
+  $("#pWho").textContent = p.name;
+  $("#pPart").textContent = `${i + 1} of ${PARTS.length} · ${p.part}`;
+  $("#pCap").textContent = "";
+  $$("section.card").forEach(s => s.classList.toggle("speaking", +s.dataset.part === i));
+  $$(".chip").forEach(c => c.classList.toggle("on", +c.dataset.part === i));
+  document.getElementById(p.section).scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function stop() {
+  audio.pause();
+  current = -1; tour = false;
+  player.classList.remove("on");
+  $$("section.card").forEach(s => s.classList.remove("speaking"));
+  $$(".chip").forEach(c => c.classList.remove("on"));
+  $$("details.transcript span.on").forEach(s => s.classList.remove("on"));
+}
+
+audio.addEventListener("timeupdate", () => {
+  const p = PARTS[current];
+  if (!p) return;
+  const t = audio.currentTime;
+  const k = p.captions.findIndex(c => t >= c[0] && t < c[1]);
+  for (const [at, id] of p.jumps || []) {
+    if (t >= at && lastJump !== id) { lastJump = id; document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" }); }
+  }
+  $("#pCap").textContent = k >= 0 ? p.captions[k][2] : "";
+  $$("details.transcript span").forEach(s => s.classList.remove("on"));
+  if (k >= 0) $$(`details.transcript[data-part="${current}"] span[data-k="${k}"]`).forEach(s => s.classList.add("on"));
+  $("#pBar").style.width = audio.duration ? (100 * t / audio.duration) + "%" : "0";
+});
+audio.addEventListener("play", () => $("#pToggle").textContent = "❚❚");
+audio.addEventListener("pause", () => $("#pToggle").textContent = "▶");
+audio.addEventListener("ended", () => tour ? play(current + 1) : stop());
+
+$("#playAll").addEventListener("click", () => { tour = true; play(0); });
+$("#pToggle").addEventListener("click", () => audio.paused ? audio.play() : audio.pause());
+$("#pStop").addEventListener("click", stop);
+$("#pNext").addEventListener("click", () => { tour = true; play(current + 1); });
+$("#pPrev").addEventListener("click", () => { tour = true; play(Math.max(current - 1, 0)); });
+document.addEventListener("keydown", e => {
+  if (e.key === " " && current >= 0 && !(e.target instanceof HTMLButtonElement)) {
+    e.preventDefault(); audio.paused ? audio.play() : audio.pause();
+  }
+  if (e.key === "Escape" && current >= 0 && !$("#lightbox").open) stop();
+});
+
+// Figure lightbox
+const lb = $("#lightbox");
+$$("button.zoom").forEach(b => b.addEventListener("click", () => { $("#lbImg").src = b.dataset.src; lb.showModal(); }));
+$("#lbClose").addEventListener("click", () => lb.close());
+lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
+
+// Underline the nav link for the section in view
+const links = new Map($$("#nav a").map(a => [a.getAttribute("href").slice(1), a]));
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if (en.isIntersecting) {
+      links.forEach(a => a.classList.remove("active"));
+      links.get(en.target.id)?.classList.add("active");
+    }
+  });
+}, { rootMargin: "-35% 0px -60% 0px" });
+$$("main section[id]").forEach(el => io.observe(el));
+</script>
+</body>
+</html>

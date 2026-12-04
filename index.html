@@ -5,125 +5,184 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AirX · Rush-Hour PM2.5 and NYC Respiratory ER Visits</title>
 <style>
-  /* Colors taken from the poster: Cornell red bars, white page, light-gray panels, gray for "not significant". */
+  /* Poster palette: Cornell red, white, light gray; red = above EPA / significant, gray = below / not significant, green = savings. */
   :root {
-    --red: #b31b1b;
-    --red-dark: #8f1515;
-    --red-soft: #f8e8e8;
-    --page: #f1f1f1;
-    --card: #ffffff;
-    --panel: #f7f7f7;
-    --ink: #1c1c1c;
-    --muted: #555;
-    --faint: #8a8a8a;
-    --gray: #8c8c8c;
-    --gray-soft: #ececec;
-    --line: #dedede;
+    --red: #b31b1b; --red-2: #8c1313; --red-3: #d63a3a; --red-soft: #fbeaea;
+    --green: #1f8a4c; --green-soft: #e6f4ec;
+    --amber: #c77700;
+    --page: #eef0f3; --card: #fff; --panel: #f7f7f8;
+    --ink: #1a1c1f; --muted: #545a62; --faint: #8a9099; --gray: #8c8c8c; --gray-soft: #eceef1; --line: #e2e5e9;
+    --shadow-1: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --shadow-2: 0 2px 4px rgba(16,24,40,.05), 0 12px 28px -8px rgba(16,24,40,.18);
     --font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
-    --nav-h: 56px;
+    --nav-h: 58px;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body { margin: 0; min-width: 1100px; background: var(--page); color: var(--ink); font: 16px/1.5 var(--font); }
+  body { margin: 0; min-width: 1100px; color: var(--ink); font: 16px/1.5 var(--font);
+    background: radial-gradient(1200px 600px at 85% -10%, #f9e3e3 0%, transparent 60%), linear-gradient(180deg, #f6f7f9 0%, var(--page) 40%); background-attachment: fixed; }
   a { color: var(--red); }
   button { font: inherit; cursor: pointer; }
-  b, strong { font-weight: 700; }
   .hot { color: var(--red); font-weight: 700; }
 
-  /* Banner: same layout as the poster's title bar */
-  .banner { background: var(--red); color: #fff; }
-  .banner-inner { max-width: 1360px; margin: 0 auto; padding: 22px 40px 20px; display: flex; align-items: center; gap: 24px; }
-  .banner h1 { margin: 0; font-size: 38px; line-height: 1.15; font-weight: 700; letter-spacing: -.3px; }
-  .banner .names { margin-top: 6px; font-weight: 700; font-size: 17px; opacity: .95; }
-  .banner .tag { margin-left: auto; text-align: right; font-weight: 700; font-size: 18px; line-height: 1.35; white-space: nowrap; }
+  /* Banner */
+  .banner { position: relative; color: #fff; overflow: hidden;
+    background: linear-gradient(120deg, #7e0f0f 0%, var(--red) 45%, #c93030 100%); box-shadow: 0 6px 24px -10px rgba(120,10,10,.6); }
+  .banner::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(600px 220px at 15% 0%, rgba(255,255,255,.18), transparent 70%), repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 2px, transparent 2px 14px); }
+  .banner-inner { position: relative; z-index: 1; max-width: 1360px; margin: 0 auto; padding: 30px 40px 26px; display: flex; align-items: center; gap: 24px; }
+  .banner h1 { margin: 0; font-size: 40px; line-height: 1.12; letter-spacing: -.4px; text-shadow: 0 2px 10px rgba(0,0,0,.18); animation: rise .8s ease both; }
+  .banner .names { margin-top: 8px; font-weight: 700; font-size: 17px; opacity: .95; animation: rise .8s .1s ease both; }
+  .banner .tag { margin-left: auto; text-align: right; font-weight: 700; font-size: 18px; line-height: 1.35; white-space: nowrap;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; padding: 10px 16px; animation: rise .8s .2s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-  /* Sticky section nav */
-  .nav { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.04); }
-  .nav-inner { max-width: 1360px; height: var(--nav-h); margin: 0 auto; padding: 0 40px; display: flex; align-items: center; gap: 4px; }
-  .nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; padding: 8px 12px; border-radius: 6px; text-transform: uppercase; letter-spacing: .4px; }
-  .nav a:hover { color: var(--red); }
-  .nav a.active { color: var(--red); box-shadow: inset 0 -3px 0 var(--red); border-radius: 0; }
-  .play-all {
-    margin-left: auto; border: 0; background: var(--red); color: #fff; font-weight: 700; padding: 9px 18px; border-radius: 6px;
-    display: inline-flex; align-items: center; gap: 8px;
-  }
-  .play-all:hover { background: var(--red-dark); }
+  /* Sticky nav */
+  .nav { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.86); backdrop-filter: saturate(1.4) blur(10px);
+    border-bottom: 1px solid var(--line); box-shadow: 0 4px 16px -12px rgba(16,24,40,.35); }
+  .nav-inner { max-width: 1360px; height: var(--nav-h); margin: 0 auto; padding: 0 40px; display: flex; align-items: center; gap: 2px; }
+  .nav a { color: var(--muted); text-decoration: none; font-weight: 700; font-size: 13px; padding: 8px 12px; text-transform: uppercase; letter-spacing: .5px; position: relative; }
+  .nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--red); transform: scaleX(0); transition: transform .3s ease; }
+  .nav a:hover, .nav a.active { color: var(--red); }
+  .nav a.active::after { transform: scaleX(1); }
+  .play-all { margin-left: auto; border: 0; color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--red-3), var(--red-2)); box-shadow: 0 6px 16px -6px rgba(179,27,27,.7); transition: transform .15s, box-shadow .15s; }
+  .play-all:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -8px rgba(179,27,27,.8); }
 
-  main { max-width: 1360px; margin: 0 auto; padding: 26px 40px 150px; }
+  main { max-width: 1360px; margin: 0 auto; padding: 26px 40px 160px; }
 
   /* Narration chips */
   .narration { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .narration .lead { color: var(--faint); font-size: 13px; text-transform: uppercase; letter-spacing: .8px; font-weight: 700; margin-right: 4px; }
-  .chip {
-    border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 14px 6px 6px;
-    display: inline-flex; align-items: center; gap: 8px; font-size: 14px;
-  }
+  .narration .lead { color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: .9px; font-weight: 700; margin-right: 4px; }
+  .chip { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 14px 6px 6px;
+    display: inline-flex; align-items: center; gap: 8px; font-size: 14px; box-shadow: var(--shadow-1); transition: all .2s; }
   .chip .n { width: 24px; height: 24px; border-radius: 50%; background: var(--red-soft); color: var(--red); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
   .chip .p { color: var(--faint); }
-  .chip:hover { border-color: var(--red); }
-  .chip.on { background: var(--red); border-color: var(--red); color: #fff; }
-  .chip.on .n { background: #fff; }
-  .chip.on .p { color: #f3d0d0; }
+  .chip:hover { border-color: var(--red); transform: translateY(-1px); }
+  .chip.on { background: linear-gradient(135deg, var(--red-3), var(--red-2)); border-color: transparent; color: #fff; box-shadow: 0 6px 14px -6px rgba(179,27,27,.8); }
+  .chip.on .n { background: #fff; } .chip.on .p { color: #f6d2d2; }
 
-  /* Headline numbers */
-  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 20px 0 6px; }
-  .tile { background: var(--card); border-top: 4px solid var(--red); border-radius: 4px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  .tile .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .6px; font-weight: 700; }
-  .tile .value { font-size: 40px; font-weight: 700; color: var(--red); line-height: 1.1; margin: 6px 0 4px; }
+  /* Headline tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin: 22px 0 4px; }
+  .tile { position: relative; background: linear-gradient(180deg, #fff 0%, #fdf7f7 100%); border-radius: 12px; padding: 18px 20px 16px; box-shadow: var(--shadow-2); overflow: hidden; }
+  .tile::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--red-2), var(--red-3)); }
+  .tile .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .7px; font-weight: 700; }
+  .tile .value { font-size: 42px; font-weight: 800; line-height: 1.1; margin: 6px 0 4px; letter-spacing: -.5px;
+    background: linear-gradient(135deg, var(--red-3), var(--red-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .tile .sub { color: var(--muted); font-size: 14px; }
 
-  /* Section cards: red header bar like the poster's section titles */
-  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 22px; margin-top: 22px; }
-  .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
-  .span-4 { grid-column: span 4; } .span-12 { grid-column: span 12; }
-  section.card {
-    background: var(--card); border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06);
-    scroll-margin-top: calc(var(--nav-h) + 16px); transition: box-shadow .25s; display: flex; flex-direction: column;
-  }
-  section.card.speaking { box-shadow: 0 0 0 3px var(--red), 0 10px 30px -12px rgba(179,27,27,.45); }
-  .bar { background: var(--red); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; }
-  .bar h2 { margin: 0; font-size: 19px; text-transform: uppercase; letter-spacing: .3px; }
-  .listen {
-    border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 999px; padding: 3px 12px 3px 10px; font-size: 13px;
-    display: inline-flex; gap: 7px; align-items: center; white-space: nowrap;
-  }
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; margin-top: 24px; }
+  .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; } .span-12 { grid-column: span 12; }
+  section.card { background: var(--card); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-2); border: 1px solid rgba(16,24,40,.04);
+    scroll-margin-top: calc(var(--nav-h) + 16px); display: flex; flex-direction: column; transition: box-shadow .35s, transform .35s; }
+  section.card.speaking { box-shadow: 0 0 0 3px var(--red), 0 18px 40px -14px rgba(179,27,27,.55); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 3px var(--red-3), 0 22px 46px -12px rgba(179,27,27,.7); } }
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+  .bar { background: linear-gradient(90deg, var(--red-2), var(--red) 55%, var(--red-3)); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; }
+  .bar h2 { margin: 0; font-size: 19px; text-transform: uppercase; letter-spacing: .4px; text-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .listen { border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.08); color: #fff; border-radius: 999px; padding: 3px 12px 3px 10px; font-size: 13px; display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; transition: all .2s; }
   .listen:hover { background: #fff; color: var(--red); }
-  .body { padding: 16px 22px 18px; flex: 1; }
+  .body { padding: 18px 22px 20px; flex: 1; }
   .sub-h { color: var(--red); font-weight: 700; font-size: 18px; margin: 0 0 10px; }
+  .sub-h small { color: var(--faint); font-weight: 600; font-size: 13px; margin-left: 8px; }
+  .divider { border: 0; border-top: 1px solid var(--line); margin: 22px 0 18px; }
 
   ul.bul { margin: 0; padding-left: 20px; }
   ul.bul li { margin: 8px 0; }
   ul.bul li::marker { color: var(--red); font-size: 1.15em; }
   .rq { font-size: 21px; line-height: 1.45; margin: 4px 0 0; }
-  .cols-2 { columns: 2; column-gap: 36px; }
-  .cols-2 li { break-inside: avoid; }
+  .cols-2 { columns: 2; column-gap: 36px; } .cols-2 li { break-inside: avoid; }
 
   .fig-row { display: grid; grid-template-columns: 7fr 5fr; gap: 26px; align-items: start; }
-  figure { margin: 0; background: var(--panel); padding: 14px 14px 10px; border-radius: 4px; }
-  figure button.zoom { display: block; padding: 0; border: 0; background: #fff; width: 100%; cursor: zoom-in; }
+  figure { margin: 0; background: var(--panel); padding: 14px 14px 10px; border-radius: 10px; border: 1px solid var(--line); }
+  figure button.zoom { display: block; padding: 0; border: 0; background: #fff; width: 100%; cursor: zoom-in; border-radius: 6px; overflow: hidden; transition: transform .25s, box-shadow .25s; }
+  figure button.zoom:hover { transform: scale(1.01); box-shadow: var(--shadow-2); }
   figure img { display: block; width: 100%; height: auto; }
   figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .gg { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .5px; color: var(--muted); background: var(--gray-soft); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+  .live { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #fff; background: var(--red); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
 
-  /* Status lists: red = above the standard / significant, gray = below / not significant (same as the figures) */
-  .status { border: 1px solid var(--line); border-radius: 4px; margin-bottom: 14px; }
-  .status-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--line); border-left: 4px solid var(--gray); }
+  /* Status lists */
+  .status { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; overflow: hidden; box-shadow: var(--shadow-1); }
+  .status-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--line); border-left: 4px solid var(--gray); background: #fff; transition: background .2s; }
   .status-row:first-child { border-top: 0; }
-  .status-row.red { border-left-color: var(--red); }
-  .status-row .txt { flex: 1; }
-  .status-row .txt b { display: block; }
-  .status-row .txt span { color: var(--muted); font-size: 14px; }
+  .status-row:hover { background: #fafafa; }
+  .status-row.red { border-left-color: var(--red); background: linear-gradient(90deg, #fff4f4, #fff 60%); }
+  .status-row .txt { flex: 1; } .status-row .txt b { display: block; } .status-row .txt span { color: var(--muted); font-size: 14px; }
   .badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: var(--gray-soft); color: #5f5f5f; }
-  .badge.red { background: var(--red); color: #fff; }
+  .badge.red { background: var(--red); color: #fff; } .badge.green { background: var(--green); color: #fff; }
 
-  /* Pipeline: same boxes as the poster (first and last filled red) */
-  .pipeline { display: flex; align-items: stretch; gap: 0; margin: 6px 0 18px; }
-  .step {
-    flex: 1; border: 2px solid var(--red); border-radius: 8px; padding: 10px 8px; text-align: center; font-size: 14px;
-    display: flex; flex-direction: column; justify-content: center; background: #fff; min-height: 70px;
-  }
+  /* Data quality strip */
+  .dq { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .dq div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .dq b { display: block; font-size: 22px; color: var(--ink); }
+  .dq span { color: var(--muted); font-size: 13px; }
+  .sources { margin-top: 12px; font-size: 14px; color: var(--muted); }
+
+  /* Pipeline */
+  .pipeline { display: flex; align-items: stretch; margin: 6px 0 18px; }
+  .step { flex: 1; border: 2px solid var(--red); border-radius: 10px; padding: 10px 8px; text-align: center; font-size: 14px; background: #fff;
+    display: flex; flex-direction: column; justify-content: center; min-height: 72px; box-shadow: var(--shadow-1); opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s; }
   .step b { display: block; }
-  .step.fill { background: var(--red); color: #fff; }
-  .arrow { width: 28px; display: grid; place-items: center; color: var(--ink); font-size: 18px; }
+  .step.fill { background: linear-gradient(135deg, var(--red-3), var(--red-2)); color: #fff; border-color: transparent; }
+  .arrow { width: 28px; display: grid; place-items: center; color: var(--red); font-size: 18px; opacity: 0; transition: opacity .5s; }
+  .in .step, .in .arrow { opacity: 1; transform: none; }
+  .in .pipeline > :nth-child(1) { transition-delay: .05s } .in .pipeline > :nth-child(3) { transition-delay: .2s } .in .pipeline > :nth-child(5) { transition-delay: .35s }
+  .in .pipeline > :nth-child(7) { transition-delay: .5s } .in .pipeline > :nth-child(9) { transition-delay: .65s } .in .pipeline > :nth-child(11) { transition-delay: .8s }
+  .in .pipeline > :nth-child(even) { transition-delay: .4s }
+
+  /* Interactive panels */
+  .lab { background: linear-gradient(180deg, #fbfbfc, #f4f5f7); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: inset 0 1px 0 #fff; }
+  .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px; box-shadow: var(--shadow-1); flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--muted); transition: all .2s; }
+  .seg button.on { background: linear-gradient(135deg, var(--red-3), var(--red-2)); color: #fff; box-shadow: 0 4px 10px -4px rgba(179,27,27,.7); }
+  .controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: var(--shadow-1); border-top: 3px solid var(--gray); transition: border-color .3s; }
+  .kpi.red { border-top-color: var(--red); } .kpi.green { border-top-color: var(--green); }
+  .kpi .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; }
+  .kpi .v { font-size: 24px; font-weight: 800; margin-top: 2px; transition: color .3s; }
+  .kpi.red .v { color: var(--red); } .kpi.green .v { color: var(--green); }
+  .kpi .s { color: var(--muted); font-size: 12px; }
+  svg text { font-family: var(--font); }
+  #pmChart { width: 100%; height: auto; display: block; background: #fff; border-radius: 10px; border: 1px solid var(--line); }
+  #pmChart .line { fill: none; stroke: var(--gray); stroke-width: 2; }
+  #pmChart .line.hot { stroke: var(--red); stroke-width: 2.4; }
+  #pmChart .pt { transition: opacity .4s; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .legend i.l { width: 18px; height: 0; border-top: 2px dashed; border-radius: 0; vertical-align: 3px; }
+
+  /* Effect explorer */
+  .fx { margin-top: 6px; }
+  .fx-row { display: grid; grid-template-columns: 110px 1fr 250px; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .fx-row:first-child { border-top: 0; }
+  .fx-name { font-weight: 700; }
+  .fx-track { position: relative; height: 26px; background: linear-gradient(90deg, #fafafa, #f3f3f3); border-radius: 6px; }
+  .fx-zero { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #333; }
+  .fx-ci { position: absolute; top: 11px; height: 4px; border-radius: 2px; background: var(--gray); transition: left .7s cubic-bezier(.2,.7,.2,1), width .7s cubic-bezier(.2,.7,.2,1), background .4s; }
+  .fx-dot { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--gray); box-shadow: 0 0 0 3px #fff, 0 2px 6px rgba(0,0,0,.25); transition: left .7s cubic-bezier(.2,.7,.2,1), background .4s; }
+  .fx-row.sig .fx-ci, .fx-row.sig .fx-dot { background: var(--red); }
+  .fx-val { font-size: 14px; color: var(--muted); } .fx-val b { color: var(--ink); }
+  .fx-row.sig .fx-val b { color: var(--red); }
+  .fx-axis { display: grid; grid-template-columns: 110px 1fr 250px; gap: 12px; font-size: 12px; color: var(--faint); }
+  .fx-axis div:nth-child(2) { display: flex; justify-content: space-between; }
+
+  /* Scenario calculator */
+  .calc { display: grid; grid-template-columns: 330px 1fr; gap: 22px; align-items: start; }
+  .calc label { display: block; font-weight: 700; font-size: 14px; margin: 4px 0 6px; }
+  .calc input[type=range] { width: 100%; accent-color: var(--red); }
+  .big { font-size: 34px; font-weight: 800; color: var(--green); line-height: 1; }
+  .bars { display: grid; gap: 12px; }
+  .brow { display: grid; grid-template-columns: 150px 1fr 120px; align-items: center; gap: 10px; font-size: 14px; }
+  .btrack { height: 26px; background: var(--gray-soft); border-radius: 6px; overflow: hidden; }
+  .bfill { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #9aa0a6, #7c8288); transition: width .6s cubic-bezier(.2,.7,.2,1); }
+  .bfill.a { background: linear-gradient(90deg, var(--red-3), var(--red-2)); }
+  .bfill.g { background: linear-gradient(90deg, #2fb36a, var(--green)); }
+  .bval { font-weight: 800; text-align: right; }
+  .note-s { color: var(--faint); font-size: 12px; margin-top: 10px; }
 
   details.transcript { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
   details.transcript summary { color: var(--faint); font-size: 13px; cursor: pointer; text-transform: uppercase; letter-spacing: .6px; font-weight: 700; }
@@ -131,29 +190,31 @@
   details.transcript p span.on { color: var(--ink); background: var(--red-soft); border-radius: 3px; }
 
   .links { display: flex; gap: 20px; align-items: center; }
-  .links img.qr { width: 120px; height: 120px; image-rendering: pixelated; }
+  .links img.qr { width: 116px; height: 116px; image-rendering: pixelated; padding: 6px; background: #fff; border-radius: 8px; box-shadow: var(--shadow-1); }
   .poster-btn { border: 0; padding: 0; background: none; cursor: zoom-in; display: block; margin-top: 16px; width: 100%; }
-  .poster-btn img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 4px; }
+  .poster-btn img { width: 100%; display: block; border-radius: 8px; box-shadow: var(--shadow-2); transition: transform .25s; }
+  .poster-btn:hover img { transform: scale(1.015); }
 
-  /* Now-playing bar */
-  .player { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff; border-top: 4px solid var(--red); box-shadow: 0 -6px 24px rgba(0,0,0,.08); display: none; }
-  .player.on { display: block; }
+  /* Player */
+  .player { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(255,255,255,.94); backdrop-filter: blur(10px);
+    border-top: 4px solid var(--red); box-shadow: 0 -10px 30px rgba(16,24,40,.12); transform: translateY(110%); transition: transform .45s cubic-bezier(.2,.7,.2,1); }
+  .player.on { transform: none; }
   .player-inner { max-width: 1360px; margin: 0 auto; padding: 12px 40px 14px; display: grid; grid-template-columns: 210px 1fr auto; gap: 24px; align-items: center; }
-  .player .who b { display: block; color: var(--red); font-size: 17px; }
-  .player .who span { color: var(--faint); font-size: 13px; }
+  .player .who b { display: block; color: var(--red); font-size: 17px; } .player .who span { color: var(--faint); font-size: 13px; }
   .caption { font-size: 20px; line-height: 1.35; min-height: 2.7em; display: flex; align-items: center; }
+  .caption span { animation: capin .35s ease both; } @keyframes capin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .ctrls { display: flex; gap: 8px; }
-  .ctrls button { border: 1px solid var(--line); background: #fff; border-radius: 6px; width: 40px; height: 36px; color: var(--ink); }
+  .ctrls button { border: 1px solid var(--line); background: #fff; border-radius: 8px; width: 40px; height: 36px; color: var(--ink); box-shadow: var(--shadow-1); }
   .ctrls button:hover { border-color: var(--red); color: var(--red); }
   .progress { grid-column: 1 / -1; height: 4px; background: var(--gray-soft); border-radius: 2px; overflow: hidden; }
-  .progress div { height: 100%; width: 0; background: var(--red); }
+  .progress div { height: 100%; width: 0; background: linear-gradient(90deg, var(--red-3), var(--red-2)); }
 
   dialog { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
-  dialog::backdrop { background: rgba(20,20,20,.85); }
-  dialog img { max-width: 94vw; max-height: 90vh; display: block; background: #fff; border-radius: 4px; }
-  dialog .close { position: fixed; top: 16px; right: 20px; border: 0; background: #fff; border-radius: 6px; padding: 7px 14px; font-weight: 700; }
-
+  dialog::backdrop { background: rgba(20,20,20,.85); backdrop-filter: blur(3px); }
+  dialog img { max-width: 94vw; max-height: 90vh; display: block; background: #fff; border-radius: 8px; }
+  dialog .close { position: fixed; top: 16px; right: 20px; border: 0; background: #fff; border-radius: 8px; padding: 7px 14px; font-weight: 700; }
   .note { color: var(--faint); font-size: 13px; margin-top: 26px; }
+  @media (prefers-reduced-motion: reduce) { *, .reveal { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; } }
 </style>
 </head>
 <body>
@@ -185,14 +246,14 @@
   <div class="narration"><span class="lead">Narrated by</span><span id="chips" style="display:contents"></span></div>
 
   <div class="tiles">
-    <div class="tile"><div class="label">High-PM2.5 days</div><div class="value">91</div><div class="sub">vs 186 normal (&gt; 9 µg/m³)</div></div>
-    <div class="tile"><div class="label">Respiratory ER visits</div><div class="value">+11.6</div><div class="sub">per borough on a high-PM day (95% CI 2.2–20.8)</div></div>
-    <div class="tile"><div class="label">Ages 0–4</div><div class="value">+15%</div><div class="sub">+5.0 visits, 95% CI 2.0–7.9; p = 0.001</div></div>
-    <div class="tile"><div class="label">Excess ER cost</div><div class="value">$1.13M</div><div class="sub">in 60 weekdays (95% CI $222K–$2.19M)</div></div>
+    <div class="tile"><div class="label">High-PM2.5 days</div><div class="value" data-count="91">91</div><div class="sub">vs 186 normal (&gt; 9 µg/m³)</div></div>
+    <div class="tile"><div class="label">Respiratory ER visits</div><div class="value" data-count="11.6" data-prefix="+" data-dec="1">+11.6</div><div class="sub">per borough on a high-PM day (95% CI 2.2–20.8)</div></div>
+    <div class="tile"><div class="label">Ages 0–4</div><div class="value" data-count="15" data-prefix="+" data-suffix="%">+15%</div><div class="sub">+5.0 visits, 95% CI 2.0–7.9; p = 0.001</div></div>
+    <div class="tile"><div class="label">Excess ER cost</div><div class="value" data-count="1.13" data-prefix="$" data-suffix="M" data-dec="2">$1.13M</div><div class="sub">in 60 weekdays (95% CI $222K–$2.19M)</div></div>
   </div>
 
   <div class="grid">
-    <section class="card span-5" id="problem" data-part="0">
+    <section class="card span-5 reveal" id="problem" data-part="0">
       <div class="bar"><h2>Problem</h2><button class="listen" data-part="0">▶ <span class="lbl"></span></button></div>
       <div class="body">
         <p class="rq">Is higher weekday rush-hour PM2.5 linked to more same-day asthma and respiratory ER visits in NYC, and does the link differ by age (0–4, 5–17, 18–64, 65+)?</p>
@@ -200,7 +261,7 @@
       </div>
     </section>
 
-    <section class="card span-7" id="data" data-part="1">
+    <section class="card span-7 reveal" id="data" data-part="1">
       <div class="bar"><h2>Data</h2><button class="listen" data-part="1">▶ <span class="lbl"></span></button></div>
       <div class="body">
         <ul class="bul">
@@ -209,11 +270,18 @@
           <li><b>Weather:</b> Central Park temp &amp; humidity (Iowa Environmental Mesonet)</li>
           <li><b>Window:</b> 60 weekdays, Aug 3–Oct 27, 2026</li>
         </ul>
+        <div class="dq">
+          <div><b>5</b><span>roadside monitors</span></div>
+          <div><b>60</b><span>weekdays</span></div>
+          <div><b>277 / 300</b><span>borough-days kept</span></div>
+          <div><b>6 of 8</b><span>rush-hour readings needed</span></div>
+        </div>
+        <div class="sources">Sources: <a href="https://a816-health.nyc.gov/hdi/epiquery/" target="_blank" rel="noopener">NYC EpiQuery</a> · <a href="https://mesonet.agron.iastate.edu/" target="_blank" rel="noopener">Iowa Environmental Mesonet</a> · NYCCAS roadside monitors</div>
         <details class="transcript" data-part="1"><summary>Transcript</summary><p></p></details>
       </div>
     </section>
 
-    <section class="card span-12" id="methods" data-part="2">
+    <section class="card span-12 reveal" id="methods" data-part="2">
       <div class="bar"><h2>Methods</h2><button class="listen" data-part="2">▶ <span class="lbl"></span></button></div>
       <div class="body">
         <p class="sub-h">Analysis pipeline</p>
@@ -235,13 +303,13 @@
       </div>
     </section>
 
-    <section class="card span-12" id="where" data-part="3">
+    <section class="card span-12 reveal" id="where" data-part="3">
       <div class="bar"><h2>Results: Where pollution peaks</h2><button class="listen" data-part="3">▶ <span class="lbl"></span></button></div>
       <div class="body">
         <div class="fig-row">
           <figure>
-            <p class="sub-h">Midtown stands out</p>
-            <button class="zoom" data-src="assets/fig1.png" aria-label="Enlarge Fig 1"><img src="assets/fig1.png" alt="Fig 1: bar chart of mean weekday rush-hour PM2.5 per roadside monitor. Midtown-DOT (Manhattan) 11.8, SI Expwy (Staten Island) 7.6, Cross Bronx Expy (Bronx) 7.6, Van Wyck (Queens) 7.0, BQE (Brooklyn) 6.8 µg/m³, with 95% CI error bars and the EPA 9 µg/m³ line."></button>
+            <p class="sub-h">Midtown stands out <span class="gg">ggplot</span></p>
+            <button class="zoom" data-src="assets/fig1.png" aria-label="Enlarge Fig 1"><img src="assets/fig1.png" alt="Fig 1: mean weekday rush-hour PM2.5 per roadside monitor with 95% CIs. Midtown-DOT 11.8, SI Expwy 7.6, Cross Bronx Expy 7.6, Van Wyck 7.0, BQE 6.8 µg/m³; EPA 9 line."></button>
             <figcaption>Fig 1. Mean weekday rush-hour PM2.5 per roadside monitor (n = 48–60 days), error bars = 95% bootstrap CI, dashed line = EPA 9 µg/m³.</figcaption>
           </figure>
           <div>
@@ -254,21 +322,44 @@
             </div>
             <ul class="bul">
               <li><span class="hot">Midtown: 11.8 µg/m³</span> (95% CI 10.65–13.05), above 9 on 68% of days; 4.2–5.0 µg/m³ higher than every other monitor (p &lt; 0.001)</li>
-              <li><b>SPC:</b> 11 points above the upper control limit fell on just 4 dates, pointing to citywide pollution events, not single-site faults</li>
+              <li><b>SPC:</b> 11 points above the upper control limit fell on just 4 dates, so the spikes hit the whole city on the same days</li>
             </ul>
           </div>
+        </div>
+
+        <hr class="divider">
+        <p class="sub-h">Monitor explorer <span class="live">INTERACTIVE</span><small>daily rush-hour PM2.5, Aug 3–Oct 27, 2026</small></p>
+        <div class="lab" id="explorer">
+          <div class="controls"><div class="seg" id="monSeg"></div></div>
+          <svg id="pmChart" viewBox="0 0 1200 300" role="img" aria-label="Daily rush-hour PM2.5 for the selected monitor"></svg>
+          <div class="legend"><span><i style="background:var(--red)"></i>Above EPA 9</span><span><i style="background:#9aa0a6"></i>At or below 9</span><span><i style="background:#fff;border:3px solid #6b0d0d;width:12px;height:12px"></i>Above the control limit (UCL)</span><span><i class="l" style="border-color:#333"></i>EPA 9 µg/m³</span><span><i class="l" style="border-color:var(--red)"></i>UCL</span></div>
+          <div class="kpis" id="monKpis"></div>
+        </div>
+
+        <hr class="divider">
+        <div class="fig-row" style="grid-template-columns: 1fr 1fr">
+          <figure>
+            <p class="sub-h">Spikes hit every monitor on the same days <span class="gg">ggplot</span></p>
+            <button class="zoom" data-src="assets/fig3_daily_pm.png" aria-label="Enlarge Fig 3"><img src="assets/fig3_daily_pm.png" alt="Fig 3: daily rush-hour PM2.5 for all five monitors; Midtown in red, others gray, rising and falling together; dashed EPA 9 line."></button>
+            <figcaption>Fig 3. Daily weekday rush-hour PM2.5 per monitor (Midtown in red), dashed line = EPA 9 µg/m³.</figcaption>
+          </figure>
+          <figure>
+            <p class="sub-h">I charts by monitor <span class="gg">ggplot</span></p>
+            <button class="zoom" data-src="assets/fig4_ichart.png" aria-label="Enlarge Fig 4"><img src="assets/fig4_ichart.png" alt="Fig 4: I charts for the five monitors with center line and upper control limit; 11 points above the limit, all on Aug 11, Aug 13, Sep 1 and Oct 2."></button>
+            <figcaption>Fig 4. I charts of daily rush-hour PM2.5; solid line = mean, dashed = UCL (mean + 3σ from moving ranges). 11 points above UCL on Aug 11, Aug 13, Sep 1 and Oct 2.</figcaption>
+          </figure>
         </div>
         <details class="transcript" data-part="3"><summary>Transcript</summary><p></p></details>
       </div>
     </section>
 
-    <section class="card span-12" id="who" data-part="3">
+    <section class="card span-12 reveal" id="who" data-part="3">
       <div class="bar"><h2>Results: Who is affected</h2><button class="listen" data-part="3">▶ <span class="lbl"></span></button></div>
       <div class="body">
         <div class="fig-row">
           <figure>
-            <p class="sub-h">Young children are impacted the most</p>
-            <button class="zoom" data-src="assets/fig2.png" aria-label="Enlarge Fig 2"><img src="assets/fig2.png" alt="Fig 2: dot-and-interval chart of percent change in daily ER visits on high-PM2.5 days by age group, respiratory and asthma panels. Respiratory all ages and ages 0–4 have 95% CIs that exclude 0; all others include 0."></button>
+            <p class="sub-h">Young children are impacted the most <span class="gg">ggplot</span></p>
+            <button class="zoom" data-src="assets/fig2.png" aria-label="Enlarge Fig 2"><img src="assets/fig2.png" alt="Fig 2: percent change in daily ER visits on high-PM2.5 days by age group, respiratory and asthma panels, with 95% CIs. Respiratory all ages and ages 0–4 exclude 0."></button>
             <figcaption>Fig 2. % change in daily ER visits on high-PM days vs normal days, adjusted for borough, temperature &amp; humidity; lines = 95% bootstrap CI.</figcaption>
           </figure>
           <div>
@@ -285,35 +376,78 @@
             </ul>
           </div>
         </div>
+
+        <hr class="divider">
+        <p class="sub-h">Effect explorer <span class="live">INTERACTIVE</span><small>change on a high-PM2.5 day vs a normal day, 95% bootstrap CI</small></p>
+        <div class="lab">
+          <div class="controls"><div class="seg" id="synSeg"><button data-v="Respiratory" class="on">Respiratory</button><button data-v="Asthma">Asthma</button></div>
+            <div class="seg" id="unitSeg"><button data-v="pct" class="on">% change</button><button data-v="x">Extra visits / day</button></div></div>
+          <div class="fx" id="fx"></div>
+          <div class="fx-axis"><div></div><div id="fxAxis"></div><div></div></div>
+          <div class="legend"><span><i style="background:var(--red)"></i>95% CI excludes 0 (significant)</span><span><i style="background:var(--gray)"></i>95% CI includes 0</span></div>
+        </div>
       </div>
     </section>
 
-    <section class="card span-8" id="discussion" data-part="4">
+    <section class="card span-12 reveal" id="discussion" data-part="4">
       <div class="bar"><h2>Discussion</h2><button class="listen" data-part="4">▶ <span class="lbl"></span></button></div>
       <div class="body">
-        <ul class="bul">
-          <li><b>Cost:</b> 91 high days ≈ $1.13M in excess respiratory ER visits in 60 weekdays (95% CI $222K–$2.19M)</li>
-          <li><b>Fix:</b> cut Midtown PM2.5 15% → <span class="hot">save $125K</span> (95% CI $23K–$278K); ≈ $519K/yr</li>
-          <li><b>Act:</b> rush-hour PM2.5 alerts for families of young kids; control-chart Midtown</li>
-          <li><b>Limits:</b> association, not cause; needs weather controls; monitor outages</li>
-        </ul>
+        <div class="fig-row" style="grid-template-columns: 6fr 5fr">
+          <div>
+            <ul class="bul">
+              <li><b>Cost:</b> 91 high days ≈ $1.13M in excess respiratory ER visits in 60 weekdays (95% CI $222K–$2.19M)</li>
+              <li><b>Fix:</b> cut Midtown PM2.5 15% → <span class="hot">save $125K</span> (95% CI $23K–$278K); ≈ $519K/yr</li>
+              <li><b>Act:</b> rush-hour PM2.5 alerts for families of young kids; control-chart Midtown</li>
+              <li><b>Limits:</b> observational, so it shows association only; needs weather controls; monitor outages</li>
+            </ul>
+          </div>
+          <figure>
+            <p class="sub-h">Scenario A vs B <span class="gg">ggplot</span></p>
+            <button class="zoom" data-src="assets/fig5_cost.png" aria-label="Enlarge Fig 5"><img src="assets/fig5_cost.png" alt="Fig 5: respiratory ER cost over 60 weekdays: Scenario A $1.13M, Scenario B $1.01M, savings $125K, each with a 95% bootstrap CI."></button>
+            <figcaption>Fig 5. Respiratory ER cost over the 60 weekdays at $1,079 per visit; error bars = 95% bootstrap CI (1,000 runs).</figcaption>
+          </figure>
+        </div>
+
+        <hr class="divider">
+        <p class="sub-h">Midtown cut calculator <span class="live">INTERACTIVE</span><small>recounts high-PM2.5 borough-days from the data</small></p>
+        <div class="lab calc">
+          <div>
+            <label for="cut">Cut Midtown rush-hour PM2.5 by <span id="cutVal">15%</span></label>
+            <input type="range" id="cut" min="0" max="40" step="1" value="15">
+            <label style="margin-top:14px">Cost per ER visit</label>
+            <div class="seg" id="costSeg"><button data-v="1079" class="on">$1,079 (base)</button><button data-v="530">$530 (low)</button></div>
+            <div style="margin-top:16px"><div class="big" id="perYear">$519K</div><div class="kpi s" style="border:0;padding:4px 0;box-shadow:none;color:var(--muted)">saved per year (250 weekdays)</div></div>
+          </div>
+          <div>
+            <div class="bars">
+              <div class="brow"><span>High days, Scenario A</span><div class="btrack"><div class="bfill a" id="bA"></div></div><span class="bval" id="vA">91</span></div>
+              <div class="brow"><span>High days, Scenario B</span><div class="btrack"><div class="bfill" id="bB"></div></div><span class="bval" id="vB">81</span></div>
+              <div class="brow"><span>Cost, Scenario A</span><div class="btrack"><div class="bfill a" id="bCA"></div></div><span class="bval" id="vCA">$1.13M</span></div>
+              <div class="brow"><span>Cost, Scenario B</span><div class="btrack"><div class="bfill" id="bCB"></div></div><span class="bval" id="vCB">$1.01M</span></div>
+              <div class="brow"><span>Savings, 60 weekdays</span><div class="btrack"><div class="bfill g" id="bS"></div></div><span class="bval" id="vS" style="color:var(--green)">$125K</span></div>
+            </div>
+            <div class="note-s">Point estimates: high borough-days × 11.55 extra visits per high day × cost per visit. At a 15% cut and $1,079 this gives the poster's $125K and ≈ $519K/yr.</div>
+          </div>
+        </div>
         <details class="transcript" data-part="4"><summary>Transcript</summary><p></p></details>
       </div>
     </section>
 
-    <section class="card span-4" id="links">
+    <section class="card span-12 reveal" id="links">
       <div class="bar"><h2>Links</h2></div>
-      <div class="body">
+      <div class="body" style="display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center">
         <div class="links">
           <img class="qr" src="assets/qr.png" alt="QR code linking to github.com/rpn26/airx">
-          <div><b>Code, data &amp; outputs:</b><br><a href="https://github.com/rpn26/AirX" target="_blank" rel="noopener">github.com/rpn26/airx</a></div>
+          <div><b>Code, data &amp; outputs:</b><br><a href="https://github.com/rpn26/AirX" target="_blank" rel="noopener">github.com/rpn26/airx</a>
+            <br><br><b>Site figures and data export:</b><br><a href="https://github.com/carterperun/airx-poster/tree/main/figures" target="_blank" rel="noopener">github.com/carterperun/airx-poster</a>
+            <br><br><b>Data sources:</b><br><a href="https://a816-health.nyc.gov/hdi/epiquery/" target="_blank" rel="noopener">NYC EpiQuery</a> · <a href="https://mesonet.agron.iastate.edu/" target="_blank" rel="noopener">Iowa Environmental Mesonet</a></div>
         </div>
         <button class="poster-btn zoom" data-src="assets/poster.jpg" aria-label="Open the full poster"><img src="assets/poster.jpg" alt="The full AirX poster"></button>
       </div>
     </section>
   </div>
 
-  <p class="note">Narration transcripts were made with Whisper speech-to-text from each team member's recording, with spelling of names and terms corrected.</p>
+  <p class="note">Interactive charts are computed in the browser from the team's analysis output (exported by figures/site_data.R). Narration transcripts were made with Whisper speech-to-text from each team member's recording, with spelling of names and terms corrected.</p>
 </main>
 
 <div class="player" id="player" aria-live="polite">
@@ -333,6 +467,7 @@
 <dialog id="lightbox"><button class="close" id="lbClose">Close</button><img id="lbImg" alt=""></dialog>
 <audio id="audio" preload="none"></audio>
 
+<script src="assets/data.js"></script>
 <script>
 // Narration: one clip per team member. Captions are [start s, end s, text] from Whisper.
 // Optional jumps: [[time s, section id]] scrolls to another card partway through a clip.
@@ -390,64 +525,142 @@ const PARTS = [
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const D = window.AIRX;
+const fmt$ = v => v < 500 ? "$0" : v >= 1e6 ? "$" + (v / 1e6).toFixed(2) + "M" : "$" + Math.round(v / 1e3) + "K";
+
+/* ---------- Monitor explorer ---------- */
+const MON = D.monitors;   // ordered by mean, Midtown first
+let monSel = MON[0].m;
+$("#monSeg").innerHTML = MON.map(m => `<button data-v="${m.m}" class="${m.m === monSel ? "on" : ""}">${m.m}</button>`).join("");
+$$("#monSeg button").forEach(b => b.addEventListener("click", () => { monSel = b.dataset.v; drawMonitor(); }));
+const allDates = [...new Set(D.pm.map(r => r[1]))].sort();
+function drawMonitor() {
+  $$("#monSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === monSel));
+  const m = MON.find(x => x.m === monSel);
+  const rows = D.pm.filter(r => r[0] === monSel);
+  const W = 1200, H = 300, L = 46, R = 14, T = 14, B = 30, ymax = 36;
+  const x = d => L + (W - L - R) * (allDates.indexOf(d) / (allDates.length - 1));
+  const y = v => T + (H - T - B) * (1 - v / ymax);
+  let s = "";
+  for (const v of [0, 10, 20, 30]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f2"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="#8a9099">${v}</text>`;
+  ["2026-08-03", "2026-09-01", "2026-10-01"].forEach((d, i) => { const k = allDates.find(z => z >= d); s += `<text x="${x(k)}" y="${H - 8}" font-size="12" fill="#8a9099">${["Aug", "Sep", "Oct"][i]}</text>`; });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(D.threshold)}" y2="${y(D.threshold)}" stroke="#333" stroke-dasharray="6 5"/><text x="${W - R}" y="${y(D.threshold) - 6}" text-anchor="end" font-size="12" fill="#333">EPA 9</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(m.ucl)}" y2="${y(m.ucl)}" stroke="#b31b1b" stroke-dasharray="4 4"/><text x="${W - R}" y="${y(m.ucl) - 6}" text-anchor="end" font-size="12" fill="#b31b1b">UCL ${m.ucl.toFixed(1)}</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(m.mean)}" y2="${y(m.mean)}" stroke="#9aa0a6"/><text x="${L + 6}" y="${y(m.mean) - 6}" font-size="12" fill="#6b7178">mean ${m.mean.toFixed(1)}</text>`;
+  const path = rows.map((r, i) => (i ? "L" : "M") + x(r[1]).toFixed(1) + " " + y(r[2]).toFixed(1)).join(" ");
+  s += `<path class="line ${m.mean > D.threshold ? "hot" : ""}" id="pmLine" d="${path}"/>`;
+  rows.forEach((r, i) => {
+    const hi = r[2] > D.threshold, out = r[2] > m.ucl;
+    s += `<circle class="pt" cx="${x(r[1])}" cy="${y(r[2])}" r="${out ? 7 : 4.2}" fill="${out ? "#fff" : hi ? "#b31b1b" : "#9aa0a6"}" ${out ? 'stroke="#6b0d0d" stroke-width="3"' : ""} style="opacity:0;transition-delay:${(i * 0.012).toFixed(3)}s"><title>${r[1]}: ${r[2].toFixed(1)} µg/m³</title></circle>`;
+  });
+  const svg = $("#pmChart"); svg.innerHTML = s;
+  const line = $("#pmLine"), len = line.getTotalLength();
+  line.style.strokeDasharray = len; line.style.strokeDashoffset = len;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    line.style.transition = "stroke-dashoffset 1.1s ease"; line.style.strokeDashoffset = 0;
+    $$("#pmChart .pt").forEach(c => c.style.opacity = 1);
+  }));
+  const k = (cls, label, val, sub) => `<div class="kpi ${cls}"><div class="k">${label}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`;
+  $("#monKpis").innerHTML =
+    k(m.mean > D.threshold ? "red" : "green", "Mean rush-hour PM2.5", m.mean.toFixed(1) + " µg/m³", `95% CI ${m.lo.toFixed(2)}–${m.hi.toFixed(2)} · ${m.n} days`) +
+    k(m.pct9 >= 50 ? "red" : m.pct9 >= 20 ? "" : "green", "Days above EPA 9", Math.round(m.pct9) + "%", `${m.gt9} of ${m.n} days`) +
+    k(m.gtucl ? "red" : "green", "Days above UCL", m.gtucl, `UCL = ${m.ucl.toFixed(1)} µg/m³`) +
+    k(m.max > D.threshold ? "red" : "green", "Highest day", m.max.toFixed(1) + " µg/m³", m.b);
+}
+
+/* ---------- Effect explorer ---------- */
+let syn = "Respiratory", unit = "pct";
+const AGES = [["All age groups", "All ages"], ["Ages 0-4 years", "0–4"], ["Ages 5-17 years", "5–17"], ["Ages 18-64 years", "18–64"], ["Ages 65+ years", "65+"]];
+$("#fx").innerHTML = AGES.map(([a, l]) => `<div class="fx-row" data-a="${a}"><div class="fx-name">${l}</div><div class="fx-track"><div class="fx-zero"></div><div class="fx-ci"></div><div class="fx-dot"></div></div><div class="fx-val"></div></div>`).join("");
+function drawEffects() {
+  $$("#synSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === syn));
+  $$("#unitSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === unit));
+  const E = D.effects.filter(e => e.s === syn);
+  const lo = unit === "pct" ? -12 : (syn === "Respiratory" ? -4 : -3), hi = unit === "pct" ? 36 : (syn === "Respiratory" ? 22 : 4);
+  const pos = v => (100 * (v - lo) / (hi - lo));
+  $$(".fx-zero").forEach(z => z.style.left = pos(0) + "%");
+  const ticks = unit === "pct" ? [-10, 0, 10, 20, 30] : (syn === "Respiratory" ? [-4, 0, 5, 10, 15, 20] : [-3, -2, -1, 0, 1, 2, 3, 4]);
+  $("#fxAxis").innerHTML = `<div style="position:relative;width:100%;height:16px">${ticks.map(t => `<span style="position:absolute;left:${pos(t)}%;transform:translateX(-50%)">${t}${unit === "pct" ? "%" : ""}</span>`).join("")}</div>`;
+  $$(".fx-row").forEach(row => {
+    const e = E.find(z => z.a === row.dataset.a);
+    const [v, l, h] = unit === "pct" ? [e.pct, e.pl, e.ph] : [e.x, e.xl, e.xh];
+    row.classList.toggle("sig", e.sig);
+    $(".fx-ci", row).style.left = pos(l) + "%"; $(".fx-ci", row).style.width = (pos(h) - pos(l)) + "%";
+    $(".fx-dot", row).style.left = pos(v) + "%";
+    const f = z => (z > 0 ? "+" : "") + z.toFixed(1) + (unit === "pct" ? "%" : "");
+    $(".fx-val", row).innerHTML = `<b>${f(v)}</b> (${l.toFixed(1)} to ${h.toFixed(1)}) · p = ${e.p < 0.001 ? "<0.001" : e.p.toFixed(3)}`;
+  });
+}
+$$("#synSeg button").forEach(b => b.addEventListener("click", () => { syn = b.dataset.v; drawEffects(); }));
+$$("#unitSeg button").forEach(b => b.addEventListener("click", () => { unit = b.dataset.v; drawEffects(); }));
+
+/* ---------- Midtown cut calculator ---------- */
+let cost = 1079;
+function drawCalc() {
+  const cut = +$("#cut").value / 100;
+  $("#cutVal").textContent = Math.round(cut * 100) + "%";
+  $$("#costSeg button").forEach(b => b.classList.toggle("on", +b.dataset.v === cost));
+  const fa = D.costDays.filter(r => r[1] > D.threshold).length;
+  const fb = D.costDays.filter(r => (r[0] === "Manhattan" ? r[1] * (1 - cut) : r[1]) > D.threshold).length;
+  const ca = fa * D.excess * cost, cb = fb * D.excess * cost, sv = ca - cb, yr = sv * D.perYear / D.weekdays;
+  const maxC = fa * D.excess * 1079;
+  $("#vA").textContent = fa; $("#vB").textContent = fb;
+  $("#bA").style.width = (100 * fa / fa) + "%"; $("#bB").style.width = (100 * fb / fa) + "%";
+  $("#vCA").textContent = fmt$(ca); $("#vCB").textContent = fmt$(cb); $("#vS").textContent = fmt$(sv);
+  $("#bCA").style.width = (100 * ca / maxC) + "%"; $("#bCB").style.width = (100 * cb / maxC) + "%"; $("#bS").style.width = Math.max(0.5, 100 * sv / maxC) + "%";
+  $("#perYear").textContent = fmt$(yr);
+}
+$("#cut").addEventListener("input", drawCalc);
+$$("#costSeg button").forEach(b => b.addEventListener("click", () => { cost = +b.dataset.v; drawCalc(); }));
+
+/* ---------- Narration player ---------- */
 const audio = $("#audio");
 const player = $("#player");
-let current = -1;      // index into PARTS
-let tour = false;      // true while the full walkthrough plays
-let lastJump = null;   // last mid-clip scroll target, so each jump fires once
+let current = -1, tour = false, lastJump = null, lastCap = -2;
 
-// Narration chips: click one to hear that speaker
 $("#chips").innerHTML = PARTS.map((p, i) =>
   `<button class="chip" data-part="${i}"><span class="n">${i + 1}</span>${p.name}<span class="p">${p.part}</span></button>`).join("");
 $$(".chip").forEach(c => c.addEventListener("click", () => { tour = false; play(+c.dataset.part); }));
-
 $$(".listen").forEach(btn => {
   const p = PARTS[+btn.dataset.part];
-  $(".lbl", btn).textContent = p.name;
-  btn.title = `Listen to ${p.name}`;
+  $(".lbl", btn).textContent = p.name; btn.title = `Listen to ${p.name}`;
   btn.addEventListener("click", () => { tour = false; play(+btn.dataset.part); });
 });
-
-// Transcripts: one span per caption so the current line can highlight
 $$("details.transcript").forEach(d => {
   const p = PARTS[+d.dataset.part];
   $("p", d).innerHTML = p.captions.map((c, k) => `<span data-k="${k}">${c[2]}</span>`).join(" ");
 });
 
+function setCaption(text) { $("#pCap").innerHTML = text ? `<span>${text}</span>` : ""; }
 function play(i) {
   const p = PARTS[i];
   if (!p) return stop();
-  current = i;
-  lastJump = null;
+  current = i; lastJump = null; lastCap = -2;
   audio.src = p.audio;
-  audio.play().catch(() => {});  // a quick skip interrupts the previous play(); that's fine
+  audio.play().catch(() => {});
   player.classList.add("on");
   $("#pWho").textContent = p.name;
   $("#pPart").textContent = `${i + 1} of ${PARTS.length} · ${p.part}`;
-  $("#pCap").textContent = "";
+  setCaption("");
   $$("section.card").forEach(s => s.classList.toggle("speaking", +s.dataset.part === i));
   $$(".chip").forEach(c => c.classList.toggle("on", +c.dataset.part === i));
   document.getElementById(p.section).scrollIntoView({ behavior: "smooth", block: "start" });
 }
-
 function stop() {
-  audio.pause();
-  current = -1; tour = false;
+  audio.pause(); current = -1; tour = false;
   player.classList.remove("on");
   $$("section.card").forEach(s => s.classList.remove("speaking"));
   $$(".chip").forEach(c => c.classList.remove("on"));
   $$("details.transcript span.on").forEach(s => s.classList.remove("on"));
 }
-
 audio.addEventListener("timeupdate", () => {
-  const p = PARTS[current];
-  if (!p) return;
+  const p = PARTS[current]; if (!p) return;
   const t = audio.currentTime;
   const k = p.captions.findIndex(c => t >= c[0] && t < c[1]);
   for (const [at, id] of p.jumps || []) {
     if (t >= at && lastJump !== id) { lastJump = id; document.getElementById(id).scrollIntoView({ behavior: "smooth", block: "start" }); }
   }
-  $("#pCap").textContent = k >= 0 ? p.captions[k][2] : "";
+  if (k !== lastCap) { lastCap = k; setCaption(k >= 0 ? p.captions[k][2] : ""); }
   $$("details.transcript span").forEach(s => s.classList.remove("on"));
   if (k >= 0) $$(`details.transcript[data-part="${current}"] span[data-k="${k}"]`).forEach(s => s.classList.add("on"));
   $("#pBar").style.width = audio.duration ? (100 * t / audio.duration) + "%" : "0";
@@ -455,36 +668,43 @@ audio.addEventListener("timeupdate", () => {
 audio.addEventListener("play", () => $("#pToggle").textContent = "❚❚");
 audio.addEventListener("pause", () => $("#pToggle").textContent = "▶");
 audio.addEventListener("ended", () => tour ? play(current + 1) : stop());
-
 $("#playAll").addEventListener("click", () => { tour = true; play(0); });
 $("#pToggle").addEventListener("click", () => audio.paused ? audio.play() : audio.pause());
 $("#pStop").addEventListener("click", stop);
 $("#pNext").addEventListener("click", () => { tour = true; play(current + 1); });
 $("#pPrev").addEventListener("click", () => { tour = true; play(Math.max(current - 1, 0)); });
 document.addEventListener("keydown", e => {
-  if (e.key === " " && current >= 0 && !(e.target instanceof HTMLButtonElement)) {
-    e.preventDefault(); audio.paused ? audio.play() : audio.pause();
-  }
+  if (e.key === " " && current >= 0 && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
   if (e.key === "Escape" && current >= 0 && !$("#lightbox").open) stop();
 });
 
-// Figure lightbox
+/* ---------- Lightbox, reveal, count-up, nav ---------- */
 const lb = $("#lightbox");
 $$("button.zoom").forEach(b => b.addEventListener("click", () => { $("#lbImg").src = b.dataset.src; lb.showModal(); }));
 $("#lbClose").addEventListener("click", () => lb.close());
 lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
 
-// Underline the nav link for the section in view
+const revealIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); revealIO.unobserve(e.target); } }), { threshold: 0.08 });
+$$(".reveal").forEach(el => revealIO.observe(el));
+
+function countUp(el) {
+  const to = +el.dataset.count, dec = +(el.dataset.dec || 0), pre = el.dataset.prefix || "", suf = el.dataset.suffix || "";
+  const t0 = performance.now(), dur = 1200;
+  const step = now => { const f = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - f, 3);
+    el.textContent = pre + (to * e).toFixed(dec) + suf; if (f < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$$("[data-count]").forEach(countUp);
+
 const links = new Map($$("#nav a").map(a => [a.getAttribute("href").slice(1), a]));
-const io = new IntersectionObserver(entries => {
-  entries.forEach(en => {
-    if (en.isIntersecting) {
-      links.forEach(a => a.classList.remove("active"));
-      links.get(en.target.id)?.classList.add("active");
-    }
-  });
-}, { rootMargin: "-35% 0px -60% 0px" });
+const io = new IntersectionObserver(entries => entries.forEach(en => {
+  if (en.isIntersecting) { links.forEach(a => a.classList.remove("active")); links.get(en.target.id)?.classList.add("active"); }
+}), { rootMargin: "-35% 0px -60% 0px" });
 $$("main section[id]").forEach(el => io.observe(el));
+
+drawMonitor(); drawEffects(); drawCalc();
+// Redraw the monitor chart's draw-in animation when it scrolls into view
+new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) drawMonitor(); }), { threshold: 0.4 }).observe($("#pmChart"));
 </script>
 </body>
 </html>

@@ -40,22 +40,23 @@
   /* Sticky nav */
   .nav { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.86); backdrop-filter: saturate(1.4) blur(10px);
     border-bottom: 1px solid var(--line); box-shadow: 0 4px 16px -12px rgba(16,24,40,.35); }
-  .nav-inner { max-width: 1360px; height: var(--nav-h); margin: 0 auto; padding: 0 40px; display: flex; align-items: center; gap: 2px; }
-  .nav a { color: var(--muted); text-decoration: none; font-weight: 700; font-size: 13px; padding: 8px 12px; text-transform: uppercase; letter-spacing: .5px; position: relative; }
-  .nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--red); transform: scaleX(0); transition: transform .3s ease; }
+  .nav-inner { max-width: 1440px; min-height: var(--nav-h); margin: 0 auto; padding: 6px 28px; flex-wrap: wrap; row-gap: 4px; display: flex; align-items: center; gap: 2px; }
+  .nav a { color: var(--muted); text-decoration: none; font-weight: 700; font-size: 12.5px; padding: 8px 9px; white-space: nowrap; text-transform: uppercase; letter-spacing: .5px; position: relative; }
+  .nav a::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--red); transform: scaleX(0); transition: transform .3s ease; }
   .nav a:hover, .nav a.active { color: var(--red); }
   .nav a.active::after { transform: scaleX(1); }
   .viewtabs { margin-left: auto; margin-right: 12px; display: inline-flex; background: var(--gray-soft); border-radius: 999px; padding: 3px; }
-  .viewtabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; transition: all .2s; }
+  .viewtabs button { border: 0; background: transparent; padding: 7px 12px; white-space: nowrap; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; transition: all .2s; }
   .viewtabs button.on { background: #fff; color: var(--red); box-shadow: var(--shadow-1); }
   .poster-view { max-width: 1500px; margin: 0 auto; padding: 26px 40px 60px; animation: rise .5s ease both; }
   .poster-view .pv-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
   .poster-view h2 { margin: 0; color: var(--red); font-size: 22px; }
   .poster-view .dl { color: #fff; text-decoration: none; font-weight: 700; padding: 9px 18px; border-radius: 999px; background: linear-gradient(135deg, var(--red-3), var(--red-2)); box-shadow: 0 6px 16px -6px rgba(179,27,27,.7); }
   .poster-view img { width: 100%; display: block; background: #fff; border-radius: 10px; box-shadow: var(--shadow-2); }
-  body.poster-mode main, body.poster-mode .player { display: none; }
-  body.poster-mode .nav-inner > a { opacity: .45; }
-  .play-all { border: 0; color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 999px;
+  .video-view video { width: 100%; display: block; background: #000; border-radius: 10px; box-shadow: var(--shadow-2); }
+  body.poster-mode main, body.poster-mode .player, body.video-mode main, body.video-mode .player { display: none; }
+  body.poster-mode .nav-inner > a, body.video-mode .nav-inner > a { opacity: .45; }
+  .play-all { border: 0; color: #fff; font-weight: 700; padding: 10px 16px; white-space: nowrap; border-radius: 999px;
     background: linear-gradient(135deg, var(--red-3), var(--red-2)); box-shadow: 0 6px 16px -6px rgba(179,27,27,.7); transition: transform .15s, box-shadow .15s; }
   .play-all:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -8px rgba(179,27,27,.8); }
 
@@ -248,7 +249,7 @@
     <a href="#who">Who is affected</a>
     <a href="#discussion">Discussion</a>
     <a href="#links">Links</a>
-    <div class="viewtabs" role="tablist"><button role="tab" data-view="site" class="on">Interactive</button><button role="tab" data-view="poster">Poster</button></div>
+    <div class="viewtabs" role="tablist"><button role="tab" data-view="site" class="on">Interactive</button><button role="tab" data-view="poster">Poster</button><button role="tab" data-view="video">Pre-recorded video</button></div>
     <button class="play-all" id="playAll">▶ Play walkthrough</button>
   </div>
 </div>
@@ -464,6 +465,11 @@
 <div class="poster-view" id="posterView" hidden>
   <div class="pv-bar"><h2>AirX poster</h2><a class="dl" href="assets/AirX_Poster.pdf" target="_blank" rel="noopener">Open PDF</a></div>
   <img src="assets/poster.jpg" alt="The full AirX poster: Problem, Data, Methods, Results (Fig 1 and Fig 2), Discussion and Links">
+</div>
+
+<div class="poster-view video-view" id="videoView" hidden>
+  <div class="pv-bar"><h2>Pre-recorded video</h2><a class="dl" href="assets/AirX_Walkthrough.mp4" target="_blank" rel="noopener">Open MP4</a></div>
+  <video id="walkVideo" controls preload="metadata" poster="assets/video_poster.jpg" src="assets/AirX_Walkthrough.mp4"></video>
 </div>
 
 <div class="player" id="player" aria-live="polite">
@@ -696,17 +702,21 @@ document.addEventListener("keydown", e => {
 
 /* ---------- Interactive / Poster tabs ---------- */
 function setView(v) {
-  const poster = v === "poster";
-  if (poster && current >= 0) stop();
+  const poster = v === "poster", video = v === "video";
+  if ((poster || video) && current >= 0) stop();
+  if (!video) $("#walkVideo").pause();
   document.body.classList.toggle("poster-mode", poster);
+  document.body.classList.toggle("video-mode", video);
   $("#posterView").hidden = !poster;
+  $("#videoView").hidden = !video;
   $$(".viewtabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  if (poster) { history.replaceState(null, "", "#poster"); window.scrollTo(0, 0); }
-  else if (location.hash === "#poster") history.replaceState(null, "", location.pathname);
+  if (poster || video) { history.replaceState(null, "", "#" + v); window.scrollTo(0, 0); }
+  else if (location.hash === "#poster" || location.hash === "#video") history.replaceState(null, "", location.pathname);
 }
 $$(".viewtabs button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 $$("#nav a").forEach(a => a.addEventListener("click", () => setView("site")));
 if (location.hash === "#poster") setView("poster");
+if (location.hash === "#video") setView("video");
 
 /* ---------- Lightbox, reveal, count-up, nav ---------- */
 const lb = $("#lightbox");

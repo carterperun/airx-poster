@@ -54,7 +54,9 @@ f5 = ggplot(fin, aes(what, point, fill = quantity == "savings")) +
                                        dollar(point, scale = 1e-3, suffix = "K", accuracy = 1))),
              fill = "white", label.size = 0, size = 5, fontface = "bold", vjust = -0.3) +
   scale_fill_manual(values = c(`FALSE` = grey, `TRUE` = red), guide = "none") +
-  scale_y_continuous(labels = dollar_format(scale = 1e-6, suffix = "M", accuracy = 0.5)) +
-  labs(x = NULL, y = "Respiratory ER cost, 60 weekdays") + theme_poster
-ggsave(file.path(out, "fig5_cost.png"), f5, width = 6.5, height = 4, dpi = 200, bg = "white")
+  scale_y_continuous(labels = dollar_format(scale = 1e-6, suffix = "M", accuracy = 0.5),
+                     expand = expansion(mult = c(0, 0.14))) +
+  labs(x = NULL, y = "ER cost, 60 weekdays") + theme_poster +
+  theme(plot.margin = margin(10, 10, 6, 6))
+ggsave(file.path(out, "fig5_cost.png"), f5, width = 6.5, height = 3.6, dpi = 200, bg = "white")
 print(fin %>% select(quantity, point, lower, upper))

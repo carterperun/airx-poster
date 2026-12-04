@@ -45,7 +45,17 @@
   .nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--red); transform: scaleX(0); transition: transform .3s ease; }
   .nav a:hover, .nav a.active { color: var(--red); }
   .nav a.active::after { transform: scaleX(1); }
-  .play-all { margin-left: auto; border: 0; color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 999px;
+  .viewtabs { margin-left: auto; margin-right: 12px; display: inline-flex; background: var(--gray-soft); border-radius: 999px; padding: 3px; }
+  .viewtabs button { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; transition: all .2s; }
+  .viewtabs button.on { background: #fff; color: var(--red); box-shadow: var(--shadow-1); }
+  .poster-view { max-width: 1500px; margin: 0 auto; padding: 26px 40px 60px; animation: rise .5s ease both; }
+  .poster-view .pv-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .poster-view h2 { margin: 0; color: var(--red); font-size: 22px; }
+  .poster-view .dl { color: #fff; text-decoration: none; font-weight: 700; padding: 9px 18px; border-radius: 999px; background: linear-gradient(135deg, var(--red-3), var(--red-2)); box-shadow: 0 6px 16px -6px rgba(179,27,27,.7); }
+  .poster-view img { width: 100%; display: block; background: #fff; border-radius: 10px; box-shadow: var(--shadow-2); }
+  body.poster-mode main, body.poster-mode .player { display: none; }
+  body.poster-mode .nav-inner > a { opacity: .45; }
+  .play-all { border: 0; color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 999px;
     background: linear-gradient(135deg, var(--red-3), var(--red-2)); box-shadow: 0 6px 16px -6px rgba(179,27,27,.7); transition: transform .15s, box-shadow .15s; }
   .play-all:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -8px rgba(179,27,27,.8); }
 
@@ -238,6 +248,7 @@
     <a href="#who">Who is affected</a>
     <a href="#discussion">Discussion</a>
     <a href="#links">Links</a>
+    <div class="viewtabs" role="tablist"><button role="tab" data-view="site" class="on">Interactive</button><button role="tab" data-view="poster">Poster</button></div>
     <button class="play-all" id="playAll">▶ Play walkthrough</button>
   </div>
 </div>
@@ -337,7 +348,7 @@
         </div>
 
         <hr class="divider">
-        <div class="fig-row" style="grid-template-columns: 1fr 1fr">
+        <div class="fig-row" id="fig34" style="grid-template-columns: 1fr 1fr">
           <figure>
             <p class="sub-h">Spikes hit every monitor on the same days <span class="gg">ggplot</span></p>
             <button class="zoom" data-src="assets/fig3_daily_pm.png" aria-label="Enlarge Fig 3"><img src="assets/fig3_daily_pm.png" alt="Fig 3: daily rush-hour PM2.5 for all five monitors; Midtown in red, others gray, rising and falling together; dashed EPA 9 line."></button>
@@ -379,7 +390,7 @@
 
         <hr class="divider">
         <p class="sub-h">Effect explorer <span class="live">INTERACTIVE</span><small>change on a high-PM2.5 day vs a normal day, 95% bootstrap CI</small></p>
-        <div class="lab">
+        <div class="lab" id="fxlab">
           <div class="controls"><div class="seg" id="synSeg"><button data-v="Respiratory" class="on">Respiratory</button><button data-v="Asthma">Asthma</button></div>
             <div class="seg" id="unitSeg"><button data-v="pct" class="on">% change</button><button data-v="x">Extra visits / day</button></div></div>
           <div class="fx" id="fx"></div>
@@ -410,7 +421,7 @@
 
         <hr class="divider">
         <p class="sub-h">Midtown cut calculator <span class="live">INTERACTIVE</span><small>recounts high-PM2.5 borough-days from the data</small></p>
-        <div class="lab calc">
+        <div class="lab calc" id="calc">
           <div>
             <label for="cut">Cut Midtown rush-hour PM2.5 by <span id="cutVal">15%</span></label>
             <input type="range" id="cut" min="0" max="40" step="1" value="15">
@@ -449,6 +460,11 @@
 
   <p class="note">Interactive charts are computed in the browser from the team's analysis output (exported by figures/site_data.R). Narration transcripts were made with Whisper speech-to-text from each team member's recording, with spelling of names and terms corrected.</p>
 </main>
+
+<div class="poster-view" id="posterView" hidden>
+  <div class="pv-bar"><h2>AirX poster</h2><a class="dl" href="assets/AirX_Poster.pdf" target="_blank" rel="noopener">Open PDF</a></div>
+  <img src="assets/poster.jpg" alt="The full AirX poster: Problem, Data, Methods, Results (Fig 1 and Fig 2), Discussion and Links">
+</div>
 
 <div class="player" id="player" aria-live="polite">
   <div class="player-inner">
@@ -668,7 +684,7 @@ audio.addEventListener("timeupdate", () => {
 audio.addEventListener("play", () => $("#pToggle").textContent = "❚❚");
 audio.addEventListener("pause", () => $("#pToggle").textContent = "▶");
 audio.addEventListener("ended", () => tour ? play(current + 1) : stop());
-$("#playAll").addEventListener("click", () => { tour = true; play(0); });
+$("#playAll").addEventListener("click", () => { setView("site"); tour = true; play(0); });
 $("#pToggle").addEventListener("click", () => audio.paused ? audio.play() : audio.pause());
 $("#pStop").addEventListener("click", stop);
 $("#pNext").addEventListener("click", () => { tour = true; play(current + 1); });
@@ -677,6 +693,20 @@ document.addEventListener("keydown", e => {
   if (e.key === " " && current >= 0 && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
   if (e.key === "Escape" && current >= 0 && !$("#lightbox").open) stop();
 });
+
+/* ---------- Interactive / Poster tabs ---------- */
+function setView(v) {
+  const poster = v === "poster";
+  if (poster && current >= 0) stop();
+  document.body.classList.toggle("poster-mode", poster);
+  $("#posterView").hidden = !poster;
+  $$(".viewtabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  if (poster) { history.replaceState(null, "", "#poster"); window.scrollTo(0, 0); }
+  else if (location.hash === "#poster") history.replaceState(null, "", location.pathname);
+}
+$$(".viewtabs button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+$$("#nav a").forEach(a => a.addEventListener("click", () => setView("site")));
+if (location.hash === "#poster") setView("poster");
 
 /* ---------- Lightbox, reveal, count-up, nav ---------- */
 const lb = $("#lightbox");
